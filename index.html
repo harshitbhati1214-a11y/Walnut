@@ -1,0 +1,641 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Walnut</title>
+<meta name="theme-color" content="#14100c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root {
+  --bg: #14100c; --panel: #1d1711; --panel-2: #261d15; --line: #3a2d20;
+  --fg: #f0e4d0; --muted: #a8997f;
+  --glow: #ffb347; --glow-hi: #fff0c9; --glow-lo: #c2601f; --ring: #7a5a36; --danger: #ff9a80;
+  --display: 'Rajdhani', 'Arial Narrow', system-ui, sans-serif;
+  --body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+body[data-state="listening"] { --glow: #7fd6c2; --glow-hi: #dcfff6; --glow-lo: #2a7a6b; --ring: #3f8174; }
+body[data-state="thinking"] { --glow: #ffcf7a; }
+body.wake[data-state="idle"] { --glow: #7fd6c2; --glow-hi: #dcfff6; --glow-lo: #2a7a6b; --ring: #3f8174; }
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.5;
+  padding-top: max(12px, env(safe-area-inset-top, 0px));
+  padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--glow); outline-offset: 2px; }
+.app { height: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.brand { font-family: var(--display); font-weight: 700; font-size: 26px; letter-spacing: 0.32em; text-transform: uppercase; margin: 0; line-height: 1; }
+.status { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--glow); box-shadow: 0 0 10px var(--glow); }
+.stopbtn { background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 2px 10px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; }
+.orbwrap { display: flex; justify-content: center; padding: 2px 0; }
+.orb { width: min(54vw, 26vh, 220px); aspect-ratio: 1; }
+.orb svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.ring { transform-box: view-box; transform-origin: 50% 50%; }
+.r1 { animation: spin 46s linear infinite; }
+.r2 { animation: spin 24s linear infinite reverse; }
+.r3 { animation: spin 70s linear infinite; }
+.core { transform-box: view-box; transform-origin: 50% 50%; filter: drop-shadow(0 0 14px var(--glow)); animation: breathe 5s ease-in-out infinite; }
+body[data-state="thinking"] .r1 { animation-duration: 6s; }
+body[data-state="thinking"] .r2 { animation-duration: 3.5s; }
+body[data-state="thinking"] .core { animation: breathe 1.4s ease-in-out infinite; }
+body[data-state="listening"] .core { animation: breathe 2.6s ease-in-out infinite; filter: drop-shadow(0 0 22px var(--glow)); }
+body[data-state="speaking"] .core { animation: talk 0.62s ease-in-out infinite alternate; filter: drop-shadow(0 0 26px var(--glow)); }
+body[data-state="speaking"] .r2 { animation-duration: 9s; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes breathe { 0%, 100% { transform: scale(0.96); } 50% { transform: scale(1.04); } }
+@keyframes talk { from { transform: scale(0.94); } to { transform: scale(1.12); } }
+.log { flex: 1; min-height: 110px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 4px 2px 4px 0; scroll-behavior: smooth; }
+.msg { display: flex; flex-direction: column; gap: 2px; max-width: 94%; min-width: 0; }
+.msg .who { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
+.msg p { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.msg.you { align-self: flex-end; align-items: flex-end; text-align: right; }
+.msg.you p { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px 12px 3px 12px; padding: 7px 12px; }
+.msg.walnut p { font-size: 17px; line-height: 1.45; }
+.msg.walnut .who { color: var(--glow); }
+.msg.err p { color: var(--danger); font-size: 15px; }
+.msg.live p::after { content: ""; display: inline-block; width: 7px; height: 1em; margin-left: 3px; vertical-align: -2px; background: var(--glow); animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.linkcard { align-self: flex-start; display: flex; flex-direction: column; gap: 1px; max-width: 94%; background: var(--panel); border: 1px solid var(--glow); border-radius: 10px; padding: 9px 14px; color: var(--fg); text-decoration: none; min-width: 0; }
+.linkcard strong { font-weight: 600; overflow-wrap: anywhere; }
+.linkcard span { font-family: var(--mono); font-size: 11px; color: var(--glow); overflow-wrap: anywhere; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px; font-size: 13.5px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.card h2 { margin: 0; font-family: var(--display); font-size: 20px; letter-spacing: 0.08em; text-transform: uppercase; }
+.card ol { margin: 0; padding-left: 20px; }
+.card a { color: var(--glow); }
+.row { display: flex; gap: 8px; }
+.row input { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; font-size: 16px; }
+.btn { background: var(--glow); color: #1a120a; border: 0; border-radius: 8px; padding: 9px 14px; font-weight: 600; }
+.timers { display: flex; flex-wrap: wrap; gap: 8px; }
+.timers:empty { display: none; }
+.timer { display: inline-flex; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px 4px 12px; font-family: var(--mono); font-size: 13px; }
+.timer .t { color: var(--glow); font-variant-numeric: tabular-nums; }
+.timer.done { border-color: var(--glow); }
+.timer button { background: transparent; border: 0; color: var(--muted); padding: 2px 8px; font-size: 16px; line-height: 1; }
+.dock { display: flex; flex-direction: column; gap: 8px; }
+.composer { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 5px 5px 5px 16px; }
+.composer:focus-within { border-color: var(--glow); }
+.composer input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; padding: 8px 0; font-size: 16px; }
+.composer input::placeholder { color: var(--muted); }
+.round { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel-2); display: grid; place-items: center; padding: 0; }
+.round svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.round.go { background: var(--glow); border-color: var(--glow); color: #1a120a; }
+.round.mic[aria-pressed="true"] { background: var(--glow); border-color: var(--glow); color: #0c1a17; }
+.hint { margin: 0; font-size: 12.5px; color: var(--muted); }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tog { display: inline-flex; align-items: center; gap: 7px; background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 5px 11px; font-size: 13px; color: var(--muted); }
+.tog[aria-pressed="true"] { color: var(--fg); border-color: var(--ring); }
+.tog i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.tog[aria-pressed="true"] i { background: var(--glow); box-shadow: 0 0 8px var(--glow); }
+details { width: 100%; }
+summary { cursor: pointer; font-size: 13px; color: var(--muted); padding: 2px 0; }
+.set { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: center; padding: 8px 0 2px; font-size: 13px; }
+.set label { color: var(--muted); }
+.set input[type=text], .set input[type=password], .set select { min-width: 0; width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 8px; font-size: 14px; }
+.set input[type=range] { width: 100%; accent-color: var(--glow); }
+.set .full { grid-column: 1 / -1; justify-self: start; }
+.notes { margin: 6px 0 0; padding-left: 18px; font-size: 13.5px; color: var(--fg); }
+@media (max-width: 380px) { .brand { font-size: 22px; letter-spacing: 0.24em; } }
+@media (prefers-reduced-motion: reduce) { .ring, .core { animation: none !important; } .msg.live p::after { animation: none; } .log { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="bar">
+    <h1 class="brand">Walnut</h1>
+    <div class="status">
+      <button class="stopbtn" id="stop" type="button" hidden>Stop</button>
+      <span class="dot" aria-hidden="true"></span>
+      <span id="status" role="status">Standby</span>
+    </div>
+  </header>
+
+  <div class="orbwrap">
+    <div class="orb" aria-hidden="true">
+      <svg viewBox="0 0 200 200">
+        <defs>
+          <radialGradient id="coreGrad" cx="50%" cy="42%" r="58%">
+            <stop offset="0" style="stop-color: var(--glow-hi)"/>
+            <stop offset="0.5" style="stop-color: var(--glow)"/>
+            <stop offset="1" style="stop-color: var(--glow-lo)"/>
+          </radialGradient>
+        </defs>
+        <g class="ring r1"><circle cx="100" cy="100" r="95" fill="none" style="stroke: var(--ring)" stroke-width="1.5" stroke-dasharray="1.5 7"/></g>
+        <g class="ring r2"><circle cx="100" cy="100" r="82" fill="none" style="stroke: var(--glow)" stroke-width="2.5" stroke-dasharray="64 22 12 22" stroke-linecap="round" opacity="0.8"/></g>
+        <g class="ring r3"><circle cx="100" cy="100" r="68" fill="none" style="stroke: var(--ring)" stroke-width="1" stroke-dasharray="1 4"/></g>
+        <circle class="core" cx="100" cy="100" r="44" fill="url(#coreGrad)"/>
+      </svg>
+    </div>
+  </div>
+
+  <div class="log" id="log" aria-live="polite"></div>
+  <div class="timers" id="timers" aria-label="Timers"></div>
+
+  <section class="dock">
+    <form class="composer" id="composer" autocomplete="off">
+      <input id="say" type="text" enterkeyhint="send" placeholder="Talk or type to Walnut" aria-label="Message to Walnut">
+      <button class="round mic" id="mic" type="button" aria-pressed="false" aria-label="Talk to Walnut">
+        <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      </button>
+      <button class="round go" id="send" type="submit" aria-label="Send">
+        <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </button>
+    </form>
+    <p class="hint" id="hint" hidden></p>
+    <div class="tools">
+      <button class="tog" id="wakeTog" type="button" aria-pressed="false"><i></i>Hey Walnut mode</button>
+      <button class="tog" id="langBtn" type="button" aria-pressed="false" title="Language you speak"><i></i>English</button>
+      <button class="tog" id="voiceTog" type="button" aria-pressed="true"><i></i>Voice replies</button>
+      <button class="tog" id="searchTog" type="button" aria-pressed="true" title="Let Walnut use Google Search for live facts"><i></i>Google Search</button>
+    </div>
+    <details id="settingsBox">
+      <summary>Settings and voice</summary>
+      <div class="set">
+        <label for="keyIn">Gemini key</label>
+        <input id="keyIn" type="password" autocomplete="off" placeholder="Paste your free key">
+        <label for="modelIn">Model</label>
+        <input id="modelIn" type="text" autocomplete="off">
+        <label for="nameIn">Your name</label>
+        <input id="nameIn" type="text" autocomplete="off" placeholder="Optional">
+        <label for="voiceSel">English voice</label>
+        <select id="voiceSel"></select>
+        <label for="hiSel">Hindi voice</label>
+        <select id="hiSel"></select>
+        <label for="pitch">Pitch</label>
+        <input id="pitch" type="range" min="0.5" max="1.5" step="0.05">
+        <label for="rate">Speed</label>
+        <input id="rate" type="range" min="0.7" max="1.3" step="0.05">
+        <button class="tog full" id="testVoice" type="button"><i></i>Test voice</button>
+      </div>
+      <p class="hint">Your key and settings stay on this phone only. For a deeper British voice, install one in Settings &gt; General management &gt; Text-to-speech, then pick it above.</p>
+    </details>
+    <details id="notesBox">
+      <summary>My notes</summary>
+      <ul class="notes" id="notesList"></ul>
+    </details>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var logEl = $('log'), input = $('say'), form = $('composer'), micBtn = $('mic');
+  var statusEl = $('status'), stopBtn = $('stop'), hintEl = $('hint'), timersEl = $('timers');
+  var wakeTog = $('wakeTog'), langBtn = $('langBtn'), voiceTog = $('voiceTog'), searchTog = $('searchTog');
+
+  var store = {
+    get: function (k, d) { try { var v = localStorage.getItem('walnut.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem('walnut.' + k, JSON.stringify(v)); } catch (e) {} }
+  };
+  var S = {
+    key: store.get('key', ''), model: store.get('model', 'gemini-3.8-flash'), lang: store.get('lang', 'en-IN'),
+    voice: store.get('voice', ''), voiceHi: store.get('voiceHi', ''), pitch: store.get('pitch', 0.8), rate: store.get('rate', 1),
+    voiceOn: store.get('voiceOn', true), search: store.get('search', true), name: store.get('name', '')
+  };
+  var FALLBACK = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
+
+  /* ---------- pure helpers ---------- */
+  function isHindi(t) { return /[ऀ-ॿ]/.test(t || ''); }
+  var WAKE = /(walnut|wall nut|wal nut|walnat|valnat|wolnut|वॉलनट|वालनट|वाल्नट|वॉल नट|वाल नट)/i;
+  function splitWake(text) {
+    var m = WAKE.exec(text || '');
+    if (!m) return { heard: false, rest: '' };
+    var rest = text.slice(m.index + m[0].length).replace(/^[\s,.:;!\-।]+/, '').trim();
+    return { heard: true, rest: rest };
+  }
+  var EXIT = /\b(goodbye|good bye|stop listening|go to sleep)\b|अलविदा|बंद करो|सो जाओ/i;
+  var ACTION = /\[\[\s*(open|search|youtube|timer|note)\s*:\s*([\s\S]*?)\s*\]\]/gi;
+  function extractActions(reply) {
+    var actions = [], m, re = new RegExp(ACTION.source, 'gi');
+    while ((m = re.exec(reply || ''))) actions.push({ name: m[1].toLowerCase(), arg: m[2] });
+    return { text: (reply || '').replace(new RegExp(ACTION.source, 'gi'), '').trim(), actions: actions };
+  }
+  function safeUrl(u) {
+    try { var x = new URL(String(u || '').trim()); return (x.protocol === 'https:' && x.hostname) ? x.href : null; } catch (e) { return null; }
+  }
+  function cleanForSpeech(t) {
+    return String(t || '').replace(new RegExp(ACTION.source, 'gi'), '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/https?:\/\/\S+/g, '').replace(/[*_`#>~]+/g, '').replace(/\s+/g, ' ').trim();
+  }
+
+  /* ---------- state ---------- */
+  var labels = { idle: 'Standby', listening: 'Listening', thinking: 'Thinking', speaking: 'Speaking' };
+  var state = 'idle', busy = false, ctl = null, wake = false, awaiting = false, awaitTimer = null;
+  var followUntil = 0, quietUntil = 0, pending = 0, speechGen = 0, primed = false, actx = null, spoken = 0;
+  var rec = null, resumeTimer = null, lock = null;
+  function setState(s) {
+    state = s; document.body.dataset.state = s;
+    statusEl.textContent = (s === 'idle' && wake) ? 'Say “Hey Walnut”' : labels[s];
+    stopBtn.hidden = !(s === 'thinking' || s === 'speaking');
+  }
+  setState('idle');
+  function showHint(t) { hintEl.textContent = t; hintEl.hidden = !t; }
+
+  /* ---------- toggles and settings ---------- */
+  function paintToggles() {
+    voiceTog.setAttribute('aria-pressed', String(S.voiceOn));
+    searchTog.setAttribute('aria-pressed', String(S.search));
+    wakeTog.setAttribute('aria-pressed', String(wake));
+    langBtn.lastChild.textContent = S.lang === 'hi-IN' ? 'हिन्दी (Hindi)' : 'English';
+    document.body.classList.toggle('wake', wake);
+  }
+  voiceTog.onclick = function () { S.voiceOn = !S.voiceOn; store.set('voiceOn', S.voiceOn); paintToggles(); if (!S.voiceOn) stopSpeaking(); };
+  searchTog.onclick = function () { S.search = !S.search; store.set('search', S.search); paintToggles(); };
+  langBtn.onclick = function () { S.lang = S.lang === 'hi-IN' ? 'en-IN' : 'hi-IN'; store.set('lang', S.lang); paintToggles(); if (wake) { stopRec(); scheduleResume(); } };
+  var keyIn = $('keyIn'), modelIn = $('modelIn'), nameIn = $('nameIn'), pitchEl = $('pitch'), rateEl = $('rate');
+  keyIn.value = S.key; modelIn.value = S.model; nameIn.value = S.name; pitchEl.value = S.pitch; rateEl.value = S.rate;
+  keyIn.onchange = function () { S.key = keyIn.value.trim(); store.set('key', S.key); removeSetup(); };
+  modelIn.onchange = function () { S.model = modelIn.value.trim() || 'gemini-3.8-flash'; store.set('model', S.model); };
+  nameIn.onchange = function () { S.name = nameIn.value.trim(); store.set('name', S.name); };
+  pitchEl.oninput = function () { S.pitch = Number(pitchEl.value); store.set('pitch', S.pitch); };
+  rateEl.oninput = function () { S.rate = Number(rateEl.value); store.set('rate', S.rate); };
+
+  /* ---------- voice output ---------- */
+  var synthOk = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+  var voices = [], voiceSel = $('voiceSel'), hiSel = $('hiSel');
+  function score(v) {
+    var s = 0, n = v.name + ' ' + v.lang;
+    if (/^en[-_]GB/i.test(v.lang)) s += 4; else if (/^en[-_](IN|AU)/i.test(v.lang)) s += 2; else if (/^en/i.test(v.lang)) s += 1; else return -1;
+    if (/daniel|arthur|oliver|george|ryan|james|male/i.test(n) && !/female/i.test(n)) s += 3;
+    if (/samantha|serena|kate|martha|susan|hazel|fiona|female|zira|karen|moira|tessa/i.test(n)) s -= 3;
+    return s;
+  }
+  function pickHindi() {
+    var hv = voices.filter(function (v) { return /^hi/i.test(v.lang); });
+    if (!hv.length) return null;
+    if (S.voiceHi) { var m = hv.filter(function (v) { return v.name === S.voiceHi; })[0]; if (m) return m; }
+    return hv.filter(function (v) { return /madhur|prabhat|male/i.test(v.name) && !/female/i.test(v.name); })[0] || hv[0];
+  }
+  function pickVoice(text) {
+    if (isHindi(text)) { var h = pickHindi(); if (h) return h; }
+    if (S.voice) { var m = voices.filter(function (v) { return v.name === S.voice; })[0]; if (m) return m; }
+    var best = null, bs = -1;
+    voices.forEach(function (v) { var s = score(v); if (s > bs) { bs = s; best = v; } });
+    return best;
+  }
+  function fillSelect(sel, list, current, autoLabel) {
+    sel.textContent = '';
+    var a = document.createElement('option'); a.value = ''; a.textContent = autoLabel; sel.appendChild(a);
+    list.forEach(function (v) { var o = document.createElement('option'); o.value = v.name; o.textContent = v.name + ' (' + v.lang + ')'; sel.appendChild(o); });
+    sel.value = current; if (sel.value !== current) sel.value = '';
+  }
+  function loadVoices() {
+    if (!synthOk) return;
+    voices = speechSynthesis.getVoices() || [];
+    fillSelect(voiceSel, voices.filter(function (v) { return /^en/i.test(v.lang); }), S.voice, 'Automatic (deep British if found)');
+    var hv = voices.filter(function (v) { return /^hi/i.test(v.lang); });
+    fillSelect(hiSel, hv, S.voiceHi, hv.length ? 'Automatic' : 'No Hindi voice found');
+  }
+  if (synthOk) {
+    loadVoices();
+    speechSynthesis.addEventListener('voiceschanged', loadVoices);
+    voiceSel.onchange = function () { S.voice = voiceSel.value; store.set('voice', S.voice); };
+    hiSel.onchange = function () { S.voiceHi = hiSel.value; store.set('voiceHi', S.voiceHi); };
+  } else { voiceTog.hidden = true; S.voiceOn = false; }
+  function prime() {
+    if (primed) return; primed = true;
+    try { if (synthOk) { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
+    try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+  }
+  function enqueue(text, force) {
+    if (!synthOk || (!S.voiceOn && !force)) return;
+    var t = cleanForSpeech(text); if (!t) return;
+    var u = new SpeechSynthesisUtterance(t), v = pickVoice(t);
+    if (v) { u.voice = v; u.lang = v.lang; } else if (isHindi(t)) u.lang = 'hi-IN';
+    u.pitch = S.pitch; u.rate = S.rate;
+    var gen = speechGen;
+    pending++; stopRec(); setState('speaking');
+    var done = function () {
+      if (gen !== speechGen) return;
+      pending = Math.max(0, pending - 1);
+      if (pending === 0) {
+        quietUntil = Date.now() + 600; followUntil = Date.now() + 7000;
+        if (!busy) { if (state === 'speaking') setState('idle'); scheduleResume(); }
+      }
+    };
+    u.onend = done; u.onerror = done;
+    speechSynthesis.speak(u);
+  }
+  function stopSpeaking() {
+    speechGen++; pending = 0;
+    try { if (synthOk) speechSynthesis.cancel(); } catch (e) {}
+    if (state === 'speaking') setState(busy ? 'thinking' : 'idle');
+  }
+  function flush(full, final) {
+    var rest = full.slice(spoken), cut = -1, m;
+    var re = final ? /[.!?।\n]+(?=\s|$)/g : /[.!?।\n]+(?=\s)/g;
+    while ((m = re.exec(rest))) cut = m.index + m[0].length;
+    if (final) cut = rest.length;
+    if (cut > 0) { enqueue(rest.slice(0, cut)); spoken += cut; }
+  }
+  function beep() {
+    try {
+      if (!actx) return; if (actx.state === 'suspended') actx.resume();
+      [0, 0.28, 0.56].forEach(function (d) {
+        var o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.value = 880;
+        g.gain.setValueAtTime(0.0001, actx.currentTime + d);
+        g.gain.exponentialRampToValueAtTime(0.25, actx.currentTime + d + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + d + 0.2);
+        o.connect(g); g.connect(actx.destination); o.start(actx.currentTime + d); o.stop(actx.currentTime + d + 0.22);
+      });
+    } catch (e) {}
+  }
+  $('testVoice').onclick = function () {
+    prime(); stopSpeaking();
+    enqueue('Good evening. Walnut is online and ready.', true);
+    enqueue('नमस्ते। मैं वॉलनट हूँ।', true);
+  };
+
+  /* ---------- conversation view ---------- */
+  function scrollDown() { logEl.scrollTop = logEl.scrollHeight; }
+  function addMsg(role, text, extra) {
+    var wrap = document.createElement('div'); wrap.className = 'msg ' + role + (extra ? ' ' + extra : '');
+    var who = document.createElement('span'); who.className = 'who'; who.textContent = role === 'you' ? 'You' : 'Walnut';
+    var p = document.createElement('p'); p.textContent = text;
+    wrap.appendChild(who); wrap.appendChild(p); logEl.appendChild(wrap); scrollDown();
+    return { wrap: wrap, p: p };
+  }
+  function addLink(title, url) {
+    var href = safeUrl(url); if (!href) return;
+    var a = document.createElement('a'); a.className = 'linkcard'; a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    var s = document.createElement('strong'); s.textContent = String(title).slice(0, 120);
+    var h = document.createElement('span'); h.textContent = new URL(href).hostname + ' ↗ tap to open';
+    a.appendChild(s); a.appendChild(h); logEl.appendChild(a); scrollDown();
+  }
+  var chipsEl = null, setupEl = null;
+  function removeSetup() { if (setupEl) { setupEl.remove(); setupEl = null; } keyIn.value = S.key; }
+  function intro() {
+    var h = new Date().getHours();
+    var g = h < 5 ? 'Still up' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+    addMsg('walnut', g + '. I’m Walnut. Ask me anything, or tell me what you need.');
+    if (!S.key) {
+      setupEl = document.createElement('div'); setupEl.className = 'card';
+      var h2 = document.createElement('h2'); h2.textContent = 'One-time set-up';
+      var ol = document.createElement('ol');
+      ['Open aistudio.google.com/apikey and sign in with Google.', 'Tap Create API key and copy the key.', 'Paste it below and tap Save.'].forEach(function (t) { var li = document.createElement('li'); li.textContent = t; ol.appendChild(li); });
+      var link = document.createElement('a'); link.href = 'https://aistudio.google.com/apikey'; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'Open the Gemini key page';
+      var row = document.createElement('div'); row.className = 'row';
+      var inp = document.createElement('input'); inp.type = 'password'; inp.placeholder = 'Paste your key'; inp.autocomplete = 'off'; inp.setAttribute('aria-label', 'Gemini key');
+      var save = document.createElement('button'); save.type = 'button'; save.className = 'btn'; save.textContent = 'Save';
+      save.onclick = function () { var k = inp.value.trim(); if (!k) return; S.key = k; store.set('key', k); removeSetup(); addMsg('walnut', 'Key saved. Try me now.'); showChips(); };
+      row.appendChild(inp); row.appendChild(save);
+      setupEl.appendChild(h2); setupEl.appendChild(ol); setupEl.appendChild(link); setupEl.appendChild(row);
+      logEl.appendChild(setupEl);
+    } else showChips();
+  }
+  function showChips() {
+    if (chipsEl) return;
+    chipsEl = document.createElement('div'); chipsEl.className = 'chips';
+    ['What’s the time?', 'Set a 10 minute timer', 'Latest cricket news', 'Play lo-fi music on YouTube'].forEach(function (t) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = t; b.onclick = function () { prime(); send(t); }; chipsEl.appendChild(b);
+    });
+    logEl.appendChild(chipsEl);
+  }
+
+  /* ---------- timers and notes ---------- */
+  var timers = [], tick = null;
+  function fmt(ms) {
+    var s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+    var mm = String(m); if (h && mm.length < 2) mm = '0' + mm; var ss = String(x); if (ss.length < 2) ss = '0' + ss;
+    return (h ? h + ':' : '') + mm + ':' + ss;
+  }
+  function renderTimers() {
+    timersEl.textContent = '';
+    timers.forEach(function (t) {
+      var box = document.createElement('div'); box.className = 'timer' + (t.done ? ' done' : '');
+      var name = document.createElement('span'); name.textContent = t.label;
+      t.el = document.createElement('span'); t.el.className = 't'; t.el.textContent = t.done ? 'Done' : fmt(t.end - Date.now());
+      var x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', 'Dismiss timer'); x.textContent = '×';
+      x.onclick = function () { timers.splice(timers.indexOf(t), 1); renderTimers(); };
+      box.appendChild(name); box.appendChild(t.el); box.appendChild(x); timersEl.appendChild(box);
+    });
+  }
+  function updateTimers() {
+    var changed = false;
+    timers.forEach(function (t) {
+      if (t.done) return;
+      var left = t.end - Date.now();
+      if (left <= 0) {
+        t.done = true; changed = true; beep();
+        try { if (navigator.vibrate) navigator.vibrate([300, 150, 300]); } catch (e) {}
+        enqueue(t.label === 'Timer' ? 'Your timer is up.' : 'Your ' + t.label + ' timer is up.', true);
+      } else if (t.el) t.el.textContent = fmt(left);
+    });
+    if (changed) renderTimers();
+    if (!timers.some(function (t) { return !t.done; })) { clearInterval(tick); tick = null; }
+  }
+  function addTimer(sec, label) {
+    timers.push({ end: Date.now() + sec * 1000, label: label || 'Timer', done: false, el: null });
+    renderTimers(); if (!tick) tick = setInterval(updateTimers, 500);
+  }
+  var notes = store.get('notes', []);
+  function renderNotes() {
+    var ul = $('notesList'); ul.textContent = '';
+    if (!notes.length) { var li0 = document.createElement('li'); li0.textContent = 'No notes yet. Say: Hey Walnut, note down buy milk.'; ul.appendChild(li0); return; }
+    notes.forEach(function (n, i) {
+      var li = document.createElement('li'); li.textContent = n.text + ' ';
+      var d = document.createElement('button'); d.type = 'button'; d.className = 'tog'; d.textContent = 'Delete';
+      d.onclick = function () { notes.splice(i, 1); store.set('notes', notes); renderNotes(); };
+      li.appendChild(d); ul.appendChild(li);
+    });
+  }
+  renderNotes();
+
+  function runActions(actions) {
+    actions.forEach(function (a) {
+      try {
+        if (a.name === 'open') { addLink('Open ' + (a.arg || 'page'), a.arg); }
+        else if (a.name === 'search') addLink('Google: ' + a.arg.slice(0, 70), 'https://www.google.com/search?q=' + encodeURIComponent(a.arg));
+        else if (a.name === 'youtube') addLink('YouTube: ' + a.arg.slice(0, 70), 'https://www.youtube.com/results?search_query=' + encodeURIComponent(a.arg));
+        else if (a.name === 'timer') {
+          var parts = a.arg.split('|'), secs = Math.round(Number(parts[0]));
+          if (secs >= 1 && secs <= 86400) addTimer(secs, (parts[1] || '').trim().slice(0, 30));
+        } else if (a.name === 'note') {
+          notes.push({ text: a.arg.slice(0, 300), at: Date.now() }); store.set('notes', notes); renderNotes();
+        }
+      } catch (e) {}
+    });
+  }
+
+  /* ---------- brain (Google Gemini, called straight from this phone) ---------- */
+  var history = [];
+  function systemPrompt() {
+    var now = new Date().toLocaleString('en-IN', { dateStyle: 'full', timeStyle: 'short' });
+    var who = S.name ? 'The person’s name is ' + S.name + '; use it rarely and naturally.\n' : '';
+    return 'You are Walnut, a personal voice assistant for one person, in the spirit of Jarvis: calm, quick, precise, with a little dry wit and no flattery. Everything you write is spoken aloud, so talk like a person.\n' +
+      'Rules: answer in one to three short sentences unless asked for more. No markdown, no lists, no emojis. Reply in the language the person used. If they speak Hindi or Hinglish, answer in Hindi written in Devanagari script so a Hindi voice can read it.\n' +
+      'You can search the web with Google Search for anything current (news, prices, scores, weather, schedules). Use it whenever the answer could have changed recently. If unsure, say so.\n' +
+      'You can trigger actions by putting tags at the very end of your reply: [[open:https://example.com]] shows a tappable link to a web page; [[search:some words]] shows a Google search link; [[youtube:some words]] shows YouTube results (use it for music or videos); [[timer:SECONDS|short label]] starts a timer; [[note:text to save]] saves a note. Use a tag only when the person asks for that, say briefly what you are doing, and never mention the tags. ' +
+      'You cannot do anything else on the phone: no calls, messages, apps, payments or purchases. Say so plainly if asked.\n' + who + 'Right now it is ' + now + '.';
+  }
+  function friendly(e) {
+    var m = String((e && e.message) || e || ''), low = m.toLowerCase();
+    if (e && e.name === 'AbortError') return '';
+    if (low.indexOf('api key') >= 0 || (e && (e.status === 401 || e.status === 403))) return 'Gemini rejected the key. Open Settings and paste it again.';
+    if (e && (e.status === 429 || /quota|exhausted/.test(low))) return 'The free Gemini limit is used up for now. Try again in a minute.';
+    if (e instanceof TypeError || /failed to fetch|network/.test(low)) return 'I can’t reach the internet right now.';
+    return 'Gemini had a problem: ' + m.slice(0, 160);
+  }
+  async function callGemini(model, search, signal) {
+    var body = { system_instruction: { parts: [{ text: systemPrompt() }] }, contents: history, generationConfig: { temperature: 0.7 } };
+    if (search) body.tools = [{ google_search: {} }];
+    var r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': S.key }, body: JSON.stringify(body), signal: signal
+    });
+    var data = {}; try { data = await r.json(); } catch (e) {}
+    if (!r.ok) { var err = new Error((data.error && data.error.message) || ('HTTP ' + r.status)); err.status = r.status; throw err; }
+    var c = data.candidates && data.candidates[0], parts = (c && c.content && c.content.parts) || [];
+    return parts.map(function (p) { return p.text || ''; }).join('').trim();
+  }
+  async function ask(text, signal) {
+    history.push({ role: 'user', parts: [{ text: text }] });
+    if (history.length > 20) history = history.slice(-20);
+    var models = [S.model].concat(FALLBACK).filter(function (m, i, a) { return m && a.indexOf(m) === i; });
+    var reply = '', lastErr = null;
+    for (var i = 0; i < models.length && !reply; i++) {
+      var tries = S.search ? [true, false] : [false];
+      for (var j = 0; j < tries.length && !reply; j++) {
+        try { reply = await callGemini(models[i], tries[j], signal); }
+        catch (e) {
+          lastErr = e;
+          if (e && e.name === 'AbortError') { history.pop(); throw e; }
+          var msg = String(e.message || '');
+          if (e.status === 404 || /not found|not supported/i.test(msg)) break;
+          if (/api key/i.test(msg) || e.status === 401 || e.status === 403) { history.pop(); throw e; }
+        }
+      }
+    }
+    if (!reply) { history.pop(); throw lastErr || new Error('Gemini sent back an empty answer.'); }
+    history.push({ role: 'model', parts: [{ text: reply }] });
+    return reply;
+  }
+
+  async function send(raw) {
+    var text = String(raw || '').trim(); if (!text) return;
+    prime(); stopRec();
+    if (busy && ctl) ctl.abort();
+    stopSpeaking();
+    if (chipsEl) { chipsEl.remove(); chipsEl = null; }
+    input.value = '';
+    addMsg('you', text);
+    if (!S.key) { addMsg('walnut', 'I need your free Gemini key first. Open Settings and paste it.', 'err'); $('settingsBox').open = true; scheduleResume(); return; }
+    if (EXIT.test(text)) { addMsg('walnut', 'Goodbye.'); enqueue('Goodbye.', true); if (wake) toggleWake(false); return; }
+    var bub = addMsg('walnut', '', 'live'), mine = new AbortController();
+    ctl = mine; busy = true; spoken = 0; setState('thinking');
+    try {
+      var reply = await ask(text, mine.signal);
+      var parsed = extractActions(reply);
+      bub.p.textContent = parsed.text || '(done)'; bub.wrap.classList.remove('live');
+      runActions(parsed.actions);
+      busy = false; ctl = null;
+      flush(parsed.text, true);
+      if (pending === 0) { followUntil = Date.now() + 7000; setState('idle'); scheduleResume(); }
+    } catch (e) {
+      bub.wrap.classList.remove('live');
+      var m = friendly(e);
+      if (!m) { if (!bub.p.textContent) bub.wrap.remove(); }
+      else { bub.wrap.classList.add('err'); bub.p.textContent = m; }
+      if (ctl === mine) { busy = false; ctl = null; }
+      if (pending === 0) { setState('idle'); scheduleResume(); }
+    }
+  }
+  form.addEventListener('submit', function (ev) { ev.preventDefault(); send(input.value); });
+  stopBtn.onclick = function () { if (ctl) ctl.abort(); stopSpeaking(); busy = false; setState('idle'); scheduleResume(); };
+
+  /* ---------- voice input (Chrome speech recognition) ---------- */
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  function stopRec() { clearTimeout(resumeTimer); if (rec) { var r = rec; rec = null; try { r.abort(); } catch (e) {} } micBtn.setAttribute('aria-pressed', 'false'); }
+  function scheduleResume(delay) {
+    clearTimeout(resumeTimer);
+    if (!wake) return;
+    resumeTimer = setTimeout(function () { if (wake && !busy && pending === 0 && !rec && document.visibilityState === 'visible') startListening('wake'); }, delay || 300);
+  }
+  function startListening(kind) {
+    if (!SR) return;
+    stopRec();
+    var r = new SR(), finalText = '', err = '';
+    r.lang = S.lang; r.interimResults = kind === 'tap'; r.continuous = false; r.maxAlternatives = 1;
+    r.onstart = function () { if (kind === 'tap') { setState('listening'); micBtn.setAttribute('aria-pressed', 'true'); } };
+    r.onresult = function (e) {
+      var interim = '';
+      for (var i = e.resultIndex; i < e.results.length; i++) { var res = e.results[i]; if (res.isFinal) finalText += res[0].transcript + ' '; else interim += res[0].transcript; }
+      if (kind === 'tap') input.value = (finalText + interim).trim();
+    };
+    r.onerror = function (e) {
+      err = e.error || '';
+      if (err === 'not-allowed' || err === 'service-not-allowed') {
+        showHint('Microphone access is blocked. In Chrome tap the lock icon next to the address, allow Microphone, then reload.');
+        if (wake) toggleWake(false);
+      }
+    };
+    r.onend = function () {
+      if (rec !== r) return;
+      rec = null; micBtn.setAttribute('aria-pressed', 'false');
+      var t = finalText.trim();
+      if (kind === 'tap') { if (state === 'listening') setState('idle'); if (t) send(t); else scheduleResume(); return; }
+      if (t) handleWake(t);
+      if (wake && !busy && pending === 0 && !rec) scheduleResume(err === 'network' ? 3000 : 250);
+    };
+    rec = r;
+    try { r.start(); } catch (e) { rec = null; }
+  }
+  function handleWake(t) {
+    if (busy || pending > 0 || Date.now() < quietUntil) return;
+    var w = splitWake(t);
+    if (awaiting) { awaiting = false; clearTimeout(awaitTimer); send(w.heard && w.rest ? w.rest : t); return; }
+    if (!w.heard) { if (Date.now() < followUntil) send(t); return; }
+    if (w.rest.split(/\s+/).filter(Boolean).length >= 2) { send(w.rest); return; }
+    awaiting = true; awaitTimer = setTimeout(function () { awaiting = false; }, 9000);
+    enqueue(S.lang === 'hi-IN' ? 'जी?' : 'Yes?', true);
+  }
+  async function holdAwake(on) {
+    try {
+      if (on && 'wakeLock' in navigator) lock = await navigator.wakeLock.request('screen');
+      else if (lock) { await lock.release(); lock = null; }
+    } catch (e) {}
+  }
+  function toggleWake(on) {
+    wake = on; awaiting = false; clearTimeout(awaitTimer); paintToggles();
+    if (on) {
+      prime(); holdAwake(true); showHint('Keep this screen on and open. Say “Hey Walnut”. Chrome may make a small beep each time it starts listening.');
+      startListening('wake');
+    } else { stopRec(); holdAwake(false); setState(state); showHint(''); }
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') { if (wake) { holdAwake(true); scheduleResume(200); } } else stopRec();
+  });
+  if (!SR) {
+    micBtn.hidden = true; wakeTog.hidden = true; langBtn.hidden = true;
+    showHint('Voice input needs Chrome on Android. You can still type to Walnut, or use the mic key on your keyboard.');
+  } else {
+    wakeTog.onclick = function () { toggleWake(!wake); };
+    micBtn.onclick = function () {
+      prime();
+      if (rec && micBtn.getAttribute('aria-pressed') === 'true') { try { rec.stop(); } catch (e) {} return; }
+      stopSpeaking(); if (busy && ctl) ctl.abort(); input.value = ''; showHint('');
+      startListening('tap');
+    };
+  }
+
+  paintToggles();
+  intro();
+  if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {} }
+  if (window.__WALNUT_TEST) window.__walnutTest = { splitWake: splitWake, extractActions: extractActions, safeUrl: safeUrl, cleanForSpeech: cleanForSpeech, isHindi: isHindi, fmt: fmt, EXIT: EXIT };
+})();
+</script>
+</body>
+</html>
