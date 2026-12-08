@@ -179,6 +179,8 @@ summary { cursor: pointer; font-size: 13px; color: var(--muted); padding: 2px 0;
         <label for="rate">Speed</label>
         <input id="rate" type="range" min="0.7" max="1.3" step="0.05">
         <button class="tog full" id="testVoice" type="button"><i></i>Test voice</button>
+        <button class="tog full" id="testConn" type="button"><i></i>Test connection</button>
+        <p class="hint full" id="connOut" hidden></p>
       </div>
       <p class="hint">Your key and settings stay on this phone only. For a deeper British voice, install one in Settings &gt; General management &gt; Text-to-speech, then pick it above.</p>
     </details>
@@ -487,7 +489,7 @@ summary { cursor: pointer; font-size: 13px; color: var(--muted); padding: 2px 0;
     if (e && e.name === 'AbortError') return '';
     if (low.indexOf('api key') >= 0 || (e && (e.status === 401 || e.status === 403))) return 'Gemini rejected the key. Open Settings and paste it again.';
     if (e && (e.status === 429 || /quota|exhausted/.test(low))) return 'The free Gemini limit is used up for now. Try again in a minute.';
-    if (e instanceof TypeError || /failed to fetch|network/.test(low)) return 'I can’t reach the internet right now.';
+    if (e instanceof TypeError || /failed to fetch|network/.test(low)) return 'I couldn’t reach Gemini (' + m.slice(0, 60) + '). Open Settings and tap Test connection.';
     return 'Gemini had a problem: ' + m.slice(0, 160);
   }
   async function callGemini(model, search, signal) {
@@ -630,6 +632,27 @@ summary { cursor: pointer; font-size: 13px; color: var(--muted); padding: 2px 0;
       startListening('tap');
     };
   }
+
+  $('testConn').onclick = async function () {
+    var out = $('connOut'); out.hidden = false;
+    if (!S.key) { out.textContent = 'Paste your Gemini key first.'; return; }
+    out.textContent = 'Testing...';
+    try {
+      var r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': S.key } });
+      var d = {}; try { d = await r.json(); } catch (e) {}
+      if (!r.ok) { out.textContent = 'Google answered with an error: ' + String((d.error && d.error.message) || ('HTTP ' + r.status)).slice(0, 160); return; }
+      var names = (d.models || []).filter(function (m) { return (m.supportedGenerationMethods || []).indexOf('generateContent') >= 0; })
+        .map(function (m) { return String(m.name).replace(/^models\//, ''); });
+      var flash = names.filter(function (n) { return /^gemini-[\d.]+-flash(-lite)?$/.test(n); });
+      var full = flash.filter(function (n) { return !/lite/.test(n); }).sort();
+      var pick = names.indexOf(S.model) >= 0 ? S.model : (full.pop() || flash.sort().pop() || names[0] || '');
+      if (!pick) { out.textContent = 'Connected, but this key has no Gemini model that can chat.'; return; }
+      S.model = pick; store.set('model', pick); modelIn.value = pick;
+      out.textContent = 'Connected. Gemini is reachable. Using model ' + pick + '. Try asking Walnut something now.';
+    } catch (e) {
+      out.textContent = 'Your phone could not reach Google (' + String(e.message || e).slice(0, 60) + '). Try turning off any VPN, Private DNS or ad blocker, switch between Wi-Fi and mobile data, and open Walnut in Chrome.';
+    }
+  };
 
   paintToggles();
   intro();
